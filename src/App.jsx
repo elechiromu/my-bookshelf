@@ -148,7 +148,6 @@ function BookCover({ src, title, style = {} }) {
         src={src}
         alt={title}
         referrerPolicy="no-referrer"
-        crossOrigin="anonymous"
         onLoad={handleLoad}
         onError={handleError}
         style={{
@@ -494,13 +493,22 @@ export default function BookshelfApp() {
     }
   };
 
-  // 画像を再取得
+  // 画像を再取得（OpenBDを優先 - 楽天APIが不安定なため）
   const refetchCover = async (book) => {
     if (!book.isbn) return null;
 
-    let newCover = await fetchCoverFromRakuten(book.isbn);
-    if (!newCover) newCover = await fetchCoverFromOpenBD(book.isbn);
-    if (!newCover) newCover = await fetchCoverFromGoogle(book.isbn);
+    // OpenBDを最初に試す（安定している）
+    let newCover = await fetchCoverFromOpenBD(book.isbn);
+
+    // OpenBDで見つからなければ楽天を試す
+    if (!newCover) {
+      newCover = await fetchCoverFromRakuten(book.isbn);
+    }
+
+    // それでも見つからなければGoogle Booksを試す
+    if (!newCover) {
+      newCover = await fetchCoverFromGoogle(book.isbn);
+    }
 
     return newCover;
   };
