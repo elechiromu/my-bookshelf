@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, LabelList } from 'recharts';
-import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload } from 'lucide-react';
+import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload, Download } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 
 // Firebase imports
@@ -208,6 +208,50 @@ async function fetchCoverFromGoogle(isbn) {
   } catch (error) {
     return '';
   }
+}
+
+// ===== エクスポート =====
+const EXPORT_COLUMNS = [
+  { label: 'タイトル', get: b => b.title },
+  { label: '著者', get: b => b.author },
+  { label: '出版社', get: b => b.publisher },
+  { label: 'ISBN', get: b => b.isbn },
+  { label: '状態', get: b => STATUS_LABELS[b.status] || b.status },
+  { label: '読み始め', get: b => b.startDate },
+  { label: '読了日', get: b => b.endDate },
+  { label: '評価', get: b => (b.rating > 0 ? b.rating : '') },
+  { label: '感想', get: b => b.review },
+  { label: '登録日', get: b => (b.createdAt ? b.createdAt.slice(0, 10) : '') },
+];
+
+function toCsvCell(value) {
+  const s = value === undefined || value === null ? '' : String(value);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function buildCsv(books) {
+  const header = EXPORT_COLUMNS.map(c => toCsvCell(c.label)).join(',');
+  const rows = books.map(b => EXPORT_COLUMNS.map(c => toCsvCell(c.get(b))).join(','));
+  // 先頭のBOMでExcelでも日本語が文字化けしない
+  return '\uFEFF' + [header, ...rows].join('\r\n');
+}
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function todayStamp() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 }
 
 export default function BookshelfApp() {
@@ -788,6 +832,31 @@ export default function BookshelfApp() {
                     </div>
                   </div>
                 ));
+              })()}
+            </div>
+
+            {/* データの書き出し */}
+            <div style={{ background: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', marginTop: '24px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>データの書き出し</h2>
+              <p style={{ fontSize: '13px', color: '#6b7280', marginBottom: '16px' }}>CSVはExcelやスプレッドシートで開けます。JSONはバックアップ用です。</p>
+              {(() => {
+                const yearBooks = books
+                  .filter(b => b.status === STATUS.COMPLETED && b.endDate && new Date(b.endDate).getFullYear() === statsYear)
+                  .sort((a, b) => new Date(a.endDate) - new Date(b.endDate));
+                const buttons = [
+                  { label: `${statsYear}年の読了本（CSV・${yearBooks.length}冊）`, disabled: yearBooks.length === 0, onClick: () => downloadFile(buildCsv(yearBooks), `読了本_${statsYear}.csv`, 'text/csv;charset=utf-8') },
+                  { label: `すべての本（CSV・${books.length}冊）`, disabled: books.length === 0, onClick: () => downloadFile(buildCsv(books), `本棚_全件_${todayStamp()}.csv`, 'text/csv;charset=utf-8') },
+                  { label: 'バックアップ（JSON）', disabled: books.length === 0, onClick: () => downloadFile(JSON.stringify({ exportedAt: new Date().toISOString(), books }, null, 2), `本棚_バックアップ_${todayStamp()}.json`, 'application/json') },
+                ];
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {buttons.map(({ label, disabled, onClick }) => (
+                      <button key={label} onClick={onClick} disabled={disabled} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px 16px', background: disabled ? '#e5e7eb' : '#1e3a5f', color: disabled ? '#9ca3af' : 'white', border: 'none', borderRadius: '8px', cursor: disabled ? 'not-allowed' : 'pointer', fontSize: '14px', fontWeight: '500' }}>
+                        <Download size={16} />{label}
+                      </button>
+                    ))}
+                  </div>
+                );
               })()}
             </div>
           </div>
