@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, LabelList, Tooltip, CartesianGrid } from 'recharts';
-import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload } from 'lucide-react';
+import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload, Share2, Award, TrendingUp } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 
 // Firebase imports
@@ -224,6 +224,7 @@ export default function BookshelfApp() {
   const [statsYear, setStatsYear] = useState(new Date().getFullYear());
   const [filterStatus, setFilterStatus] = useState('all');
   const [isScanning, setIsScanning] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const scannerRef = useRef(null);
 
   useEffect(() => {
@@ -805,6 +806,30 @@ export default function BookshelfApp() {
                   </span>
                 </div>
               </div>
+              {/* シェアボタン */}
+              <button
+                onClick={() => setIsShareModalOpen(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  width: '100%',
+                  marginTop: '20px',
+                  padding: '14px',
+                  background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  fontSize: '15px',
+                  fontWeight: '600',
+                  boxShadow: '0 4px 15px rgba(245, 158, 11, 0.3)'
+                }}
+              >
+                <Share2 size={20} />
+                📸 年間まとめをシェア
+              </button>
             </div>
 
             {/* 月別読了本一覧 */}
@@ -901,6 +926,16 @@ export default function BookshelfApp() {
           onRefetchCover={refetchCover}
           onUpdateCover={updateBookCover}
           onUploadCover={uploadCover}
+        />
+      )}
+
+      {/* 年間まとめシェアモーダル */}
+      {isShareModalOpen && (
+        <ShareModal
+          year={statsYear}
+          books={books}
+          getMonthlyStats={getMonthlyStats}
+          onClose={() => setIsShareModalOpen(false)}
         />
       )}
 
@@ -1130,6 +1165,154 @@ function BookDetailModal({ book, isEditMode, onClose, onEdit, onSave, onDelete, 
                 <button onClick={() => onSave(editedBook)} style={{ flex: 1, padding: '12px 24px', background: '#1e3a5f', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontSize: '14px', fontWeight: '500' }}>更新</button>
               </>
             )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 年間まとめシェアモーダル
+function ShareModal({ year, books, getMonthlyStats, onClose }) {
+  const completedBooks = books.filter(book => {
+    if (!book.endDate || book.status !== 'completed') return false;
+    const endDate = new Date(book.endDate);
+    return endDate.getFullYear() === year;
+  }).sort((a, b) => new Date(b.endDate) - new Date(a.endDate));
+
+  const totalBooks = completedBooks.length;
+  const bestBook = completedBooks.reduce((best, book) =>
+    (book.rating || 0) > (best?.rating || 0) ? book : best, null);
+  const monthlyData = getMonthlyStats(year);
+  const bestMonth = monthlyData.reduce((best, month, index) =>
+    month.count > (best?.count || 0) ? { ...month, index } : best, { count: 0 });
+  const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
+      <div style={{ background: 'linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%)', borderRadius: '24px', maxWidth: '400px', width: '100%', maxHeight: '90vh', overflow: 'auto', position: 'relative' }}>
+        {/* 閉じるボタン */}
+        <button onClick={onClose} style={{ position: 'absolute', top: '16px', right: '16px', background: 'rgba(255,255,255,0.1)', border: 'none', cursor: 'pointer', color: 'white', zIndex: 10, borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <X size={20} />
+        </button>
+
+        {/* コンテンツ（スクショ対象） */}
+        <div id="share-content" style={{ padding: '32px 24px' }}>
+          {/* ヘッダー */}
+          <div style={{ textAlign: 'center', marginBottom: '24px' }}>
+            <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.6)', marginBottom: '4px' }}>📚 MY READING RECORD</div>
+            <h2 style={{ fontSize: '32px', fontWeight: '800', color: 'white', margin: 0 }}>{year}年</h2>
+            <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>読書まとめ</div>
+          </div>
+
+          {/* メイン数字 */}
+          <div style={{ background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)', borderRadius: '20px', padding: '24px', textAlign: 'center', marginBottom: '20px', border: '1px solid rgba(255,255,255,0.1)' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '64px', fontWeight: '900', background: 'linear-gradient(135deg, #38bdf8 0%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{totalBooks}</span>
+              <span style={{ fontSize: '24px', fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>冊</span>
+            </div>
+            <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>読了しました！</div>
+          </div>
+
+          {/* ミニグラフ */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: '60px', marginBottom: '20px', padding: '0 8px' }}>
+            {monthlyData.map((month, index) => {
+              const maxCount = Math.max(...monthlyData.map(m => m.count), 1);
+              const height = month.count > 0 ? Math.max((month.count / maxCount) * 50, 8) : 4;
+              return (
+                <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                  <div style={{
+                    width: '20px',
+                    height: `${height}px`,
+                    background: month.count > 0 ? 'linear-gradient(180deg, #38bdf8 0%, #3b82f6 100%)' : 'rgba(255,255,255,0.1)',
+                    borderRadius: '4px 4px 0 0',
+                    transition: 'height 0.3s'
+                  }} />
+                  <span style={{ fontSize: '9px', color: 'rgba(255,255,255,0.4)' }}>{index + 1}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 統計カード */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '20px' }}>
+            <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+              <TrendingUp size={20} style={{ color: '#34d399', marginBottom: '8px' }} />
+              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>月平均</div>
+              <div style={{ fontSize: '20px', fontWeight: '700', color: 'white' }}>{(totalBooks / 12).toFixed(1)}冊</div>
+            </div>
+            <div style={{ background: 'rgba(255,255,255,0.05)', borderRadius: '12px', padding: '16px', textAlign: 'center' }}>
+              <Award size={20} style={{ color: '#fbbf24', marginBottom: '8px' }} />
+              <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '4px' }}>最多月</div>
+              <div style={{ fontSize: '20px', fontWeight: '700', color: 'white' }}>{bestMonth.count > 0 ? monthNames[bestMonth.index] : '-'}</div>
+            </div>
+          </div>
+
+          {/* ベスト本 */}
+          {bestBook && bestBook.rating > 0 && (
+            <div style={{ background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.15) 0%, rgba(245, 158, 11, 0.1) 100%)', borderRadius: '16px', padding: '16px', marginBottom: '20px', border: '1px solid rgba(251, 191, 36, 0.2)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '12px' }}>
+                <Star size={16} fill="#fbbf24" stroke="#fbbf24" />
+                <span style={{ fontSize: '12px', fontWeight: '600', color: '#fbbf24' }}>今年のベスト</span>
+              </div>
+              <div style={{ display: 'flex', gap: '12px' }}>
+                <div style={{ width: '50px', height: '75px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                  {bestBook.cover ? (
+                    <img src={bestBook.cover} alt={bestBook.title} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px' }}>
+                      <span style={{ color: 'white', fontSize: '8px', textAlign: 'center' }}>{bestBook.title}</span>
+                    </div>
+                  )}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ fontSize: '14px', fontWeight: '600', color: 'white', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{bestBook.title}</p>
+                  <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', marginBottom: '6px' }}>{bestBook.author}</p>
+                  <div style={{ display: 'flex', gap: '2px' }}>
+                    {[1, 2, 3, 4, 5].map(star => (
+                      <Star key={star} size={12} fill={star <= bestBook.rating ? '#fbbf24' : 'transparent'} stroke={star <= bestBook.rating ? '#fbbf24' : 'rgba(255,255,255,0.3)'} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 読んだ本サムネイル */}
+          {completedBooks.length > 0 && (
+            <div>
+              <div style={{ fontSize: '12px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '12px' }}>📖 読んだ本</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '6px' }}>
+                {completedBooks.slice(0, 18).map((book, index) => (
+                  <div key={book.id || index} style={{ aspectRatio: '2/3', borderRadius: '4px', overflow: 'hidden', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
+                    {book.cover ? (
+                      <img src={book.cover} alt={book.title} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2px' }}>
+                        <span style={{ color: 'white', fontSize: '6px', textAlign: 'center', lineHeight: 1.1 }}>{book.title?.slice(0, 10)}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {completedBooks.length > 18 && (
+                <div style={{ textAlign: 'center', marginTop: '8px', fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>
+                  +{completedBooks.length - 18}冊
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* フッター */}
+          <div style={{ textAlign: 'center', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+            <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.3)' }}>My Bookshelf 📚</span>
+          </div>
+        </div>
+
+        {/* アクション */}
+        <div style={{ padding: '0 24px 24px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textAlign: 'center', marginBottom: '4px' }}>
+            👆 この画面をスクリーンショットしてシェア！
           </div>
         </div>
       </div>
