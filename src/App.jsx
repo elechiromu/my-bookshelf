@@ -1174,6 +1174,8 @@ function BookDetailModal({ book, isEditMode, onClose, onEdit, onSave, onDelete, 
 
 // 年間まとめシェアモーダル
 function ShareModal({ year, books, getMonthlyStats, onClose }) {
+  const [showAllBooks, setShowAllBooks] = useState(false);
+
   const completedBooks = books.filter(book => {
     if (!book.endDate || book.status !== 'completed') return false;
     const endDate = new Date(book.endDate);
@@ -1187,6 +1189,7 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
   const bestMonth = monthlyData.reduce((best, month, index) =>
     month.count > (best?.count || 0) ? { ...month, index } : best, { count: 0 });
   const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+  const displayBooks = showAllBooks ? completedBooks : completedBooks.slice(0, 18);
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
@@ -1283,7 +1286,7 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
             <div>
               <div style={{ fontSize: '12px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '12px' }}>📖 読んだ本</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '6px' }}>
-                {completedBooks.slice(0, 18).map((book, index) => (
+                {displayBooks.map((book, index) => (
                   <div key={book.id || index} style={{ aspectRatio: '2/3', borderRadius: '4px', overflow: 'hidden', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
                     {book.cover ? (
                       <img src={book.cover} alt={book.title} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -1296,9 +1299,24 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
                 ))}
               </div>
               {completedBooks.length > 18 && (
-                <div style={{ textAlign: 'center', marginTop: '8px', fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>
-                  +{completedBooks.length - 18}冊
-                </div>
+                <button
+                  onClick={() => setShowAllBooks(!showAllBooks)}
+                  style={{
+                    display: 'block',
+                    width: '100%',
+                    marginTop: '12px',
+                    padding: '10px',
+                    background: 'rgba(255,255,255,0.1)',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    color: 'rgba(255,255,255,0.7)',
+                    transition: 'all 0.2s'
+                  }}
+                >
+                  {showAllBooks ? '▲ 折りたたむ' : `▼ +${completedBooks.length - 18}冊をもっと見る`}
+                </button>
               )}
             </div>
           )}
