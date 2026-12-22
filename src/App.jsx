@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, LabelList } from 'recharts';
-import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload, Download } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, LabelList, Tooltip, CartesianGrid } from 'recharts';
+import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 
 // Firebase imports
@@ -208,50 +208,6 @@ async function fetchCoverFromGoogle(isbn) {
   } catch (error) {
     return '';
   }
-}
-
-// ===== エクスポート =====
-const EXPORT_COLUMNS = [
-  { label: 'タイトル', get: b => b.title },
-  { label: '著者', get: b => b.author },
-  { label: '出版社', get: b => b.publisher },
-  { label: 'ISBN', get: b => b.isbn },
-  { label: '状態', get: b => STATUS_LABELS[b.status] || b.status },
-  { label: '読み始め', get: b => b.startDate },
-  { label: '読了日', get: b => b.endDate },
-  { label: '評価', get: b => (b.rating > 0 ? b.rating : '') },
-  { label: '感想', get: b => b.review },
-  { label: '登録日', get: b => (b.createdAt ? b.createdAt.slice(0, 10) : '') },
-];
-
-function toCsvCell(value) {
-  const s = value === undefined || value === null ? '' : String(value);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function buildCsv(books) {
-  const header = EXPORT_COLUMNS.map(c => toCsvCell(c.label)).join(',');
-  const rows = books.map(b => EXPORT_COLUMNS.map(c => toCsvCell(c.get(b))).join(','));
-  // 先頭のBOMでExcelでも日本語が文字化けしない
-  return '\uFEFF' + [header, ...rows].join('\r\n');
-}
-
-function downloadFile(content, filename, mimeType) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function todayStamp() {
-  const d = new Date();
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 }
 
 export default function BookshelfApp() {
@@ -766,28 +722,88 @@ export default function BookshelfApp() {
         {/* 統計ビュー */}
         {currentView === 'stats' && (
           <div>
-            <div style={{ background: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', marginBottom: '20px' }}>読み終わった本</h2>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '24px', marginBottom: '24px' }}>
-                <button onClick={() => setStatsYear(y => y - 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#3b82f6', padding: '8px' }}><ChevronLeft size={24} /></button>
-                <span style={{ fontSize: '20px', fontWeight: '600', color: '#3b82f6' }}>{statsYear}年</span>
-                <button onClick={() => setStatsYear(y => y + 1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#3b82f6', padding: '8px' }}><ChevronRight size={24} /></button>
+            <div style={{ background: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)', borderRadius: '20px', padding: '28px', boxShadow: '0 10px 40px rgba(0,0,0,0.08)', border: '1px solid rgba(255,255,255,0.8)' }}>
+              <h2 style={{ fontSize: '20px', fontWeight: '700', color: '#1e3a5f', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <span style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>📚</span>
+                読み終わった本
+              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '20px', marginBottom: '28px' }}>
+                <button onClick={() => setStatsYear(y => y - 1)} style={{ background: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)', border: 'none', cursor: 'pointer', color: '#3b82f6', padding: '10px', borderRadius: '10px', transition: 'all 0.2s', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}><ChevronLeft size={22} /></button>
+                <span style={{ fontSize: '24px', fontWeight: '700', background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{statsYear}年</span>
+                <button onClick={() => setStatsYear(y => y + 1)} style={{ background: 'linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%)', border: 'none', cursor: 'pointer', color: '#3b82f6', padding: '10px', borderRadius: '10px', transition: 'all 0.2s', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}><ChevronRight size={22} /></button>
               </div>
-              <div style={{ height: '300px' }}>
+              <div style={{ height: '320px', background: 'linear-gradient(180deg, #fafbfc 0%, #ffffff 100%)', borderRadius: '16px', padding: '16px 8px 8px 8px' }}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={getMonthlyStats(statsYear)} margin={{ top: 30, right: 10, left: 10, bottom: 5 }}>
-                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#9ca3af' }} />
-                    <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={40}>
-                      <LabelList dataKey="count" position="top" style={{ fontSize: '12px', fill: '#4b5563', fontWeight: '600' }} formatter={(value) => value > 0 ? value : ''} />
-                      {getMonthlyStats(statsYear).map((entry, index) => <Cell key={`cell-${index}`} fill={getBarColor(entry.count)} />)}
+                  <BarChart data={getMonthlyStats(statsYear)} margin={{ top: 30, right: 10, left: -10, bottom: 5 }}>
+                    <defs>
+                      <linearGradient id="barGradient1" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#38bdf8" stopOpacity={1}/>
+                        <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.8}/>
+                      </linearGradient>
+                      <linearGradient id="barGradient2" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#34d399" stopOpacity={1}/>
+                        <stop offset="100%" stopColor="#10b981" stopOpacity={0.8}/>
+                      </linearGradient>
+                      <linearGradient id="barGradient3" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#a78bfa" stopOpacity={1}/>
+                        <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0.8}/>
+                      </linearGradient>
+                      <linearGradient id="barGradientZero" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#e5e7eb" stopOpacity={0.5}/>
+                        <stop offset="100%" stopColor="#d1d5db" stopOpacity={0.3}/>
+                      </linearGradient>
+                      <filter id="barShadow" x="-20%" y="-20%" width="140%" height="140%">
+                        <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#000" floodOpacity="0.1"/>
+                      </filter>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" strokeOpacity={0.5} />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b', fontWeight: 500 }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(59, 130, 246, 0.08)', radius: 8 }}
+                      contentStyle={{
+                        background: 'linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%)',
+                        border: 'none',
+                        borderRadius: '12px',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.2)',
+                        padding: '12px 16px'
+                      }}
+                      labelStyle={{ color: 'rgba(255,255,255,0.7)', fontSize: '12px', marginBottom: '4px' }}
+                      formatter={(value) => [`${value} 冊`, '読了数']}
+                      itemStyle={{ color: '#fff', fontWeight: '600', fontSize: '14px' }}
+                    />
+                    <Bar dataKey="count" radius={[8, 8, 0, 0]} maxBarSize={36} animationDuration={800} animationEasing="ease-out" filter="url(#barShadow)">
+                      <LabelList dataKey="count" position="top" style={{ fontSize: '11px', fill: '#475569', fontWeight: '700' }} formatter={(value) => value > 0 ? value : ''} />
+                      {getMonthlyStats(statsYear).map((entry, index) => {
+                        const currentMonth = new Date().getMonth();
+                        const isCurrentMonth = statsYear === new Date().getFullYear() && index === currentMonth;
+                        let fill;
+                        if (entry.count === 0) fill = 'url(#barGradientZero)';
+                        else if (isCurrentMonth) fill = 'url(#barGradient3)';
+                        else {
+                          const maxCount = Math.max(...getMonthlyStats(statsYear).map(d => d.count));
+                          fill = entry.count >= maxCount * 0.6 ? 'url(#barGradient1)' : 'url(#barGradient2)';
+                        }
+                        return <Cell key={`cell-${index}`} fill={fill} style={{ transition: 'all 0.3s ease' }} />;
+                      })}
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div style={{ marginTop: '24px', padding: '16px', background: '#f8fafc', borderRadius: '8px', textAlign: 'center' }}>
-                <span style={{ color: '#6b7280', fontSize: '14px' }}>年間読了数</span>
-                <span style={{ display: 'block', fontSize: '36px', fontWeight: '700', color: '#1e3a5f', marginTop: '4px' }}>{getMonthlyStats(statsYear).reduce((sum, m) => sum + m.count, 0)}<span style={{ fontSize: '16px', fontWeight: '500' }}> 冊</span></span>
+              {/* 年間読了数カード */}
+              <div style={{ marginTop: '24px', padding: '20px', background: 'linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%)', borderRadius: '16px', textAlign: 'center', boxShadow: '0 8px 24px rgba(30, 58, 95, 0.3)' }}>
+                <span style={{ color: 'rgba(255,255,255,0.8)', fontSize: '13px', letterSpacing: '1px', textTransform: 'uppercase' }}>年間読了数</span>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '4px', marginTop: '8px' }}>
+                  <span style={{ fontSize: '48px', fontWeight: '800', color: 'white', lineHeight: 1 }}>{getMonthlyStats(statsYear).reduce((sum, m) => sum + m.count, 0)}</span>
+                  <span style={{ fontSize: '18px', fontWeight: '500', color: 'rgba(255,255,255,0.8)' }}>冊</span>
+                </div>
+                {/* 月平均 */}
+                <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.15)' }}>
+                  <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '12px' }}>月平均: </span>
+                  <span style={{ color: 'white', fontSize: '14px', fontWeight: '600' }}>
+                    {(getMonthlyStats(statsYear).reduce((sum, m) => sum + m.count, 0) / 12).toFixed(1)} 冊
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -832,31 +848,6 @@ export default function BookshelfApp() {
                     </div>
                   </div>
                 ));
-              })()}
-            </div>
-
-            {/* データの書き出し */}
-            <div style={{ background: 'white', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', marginTop: '24px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#1f2937', marginBottom: '8px' }}>データの書き出し</h2>
-              <p style={{ fontSize: '13px', color: '#6b7280', marginBottom: '16px' }}>CSVはExcelやスプレッドシートで開けます。JSONはバックアップ用です。</p>
-              {(() => {
-                const yearBooks = books
-                  .filter(b => b.status === STATUS.COMPLETED && b.endDate && new Date(b.endDate).getFullYear() === statsYear)
-                  .sort((a, b) => new Date(a.endDate) - new Date(b.endDate));
-                const buttons = [
-                  { label: `${statsYear}年の読了本（CSV・${yearBooks.length}冊）`, disabled: yearBooks.length === 0, onClick: () => downloadFile(buildCsv(yearBooks), `読了本_${statsYear}.csv`, 'text/csv;charset=utf-8') },
-                  { label: `すべての本（CSV・${books.length}冊）`, disabled: books.length === 0, onClick: () => downloadFile(buildCsv(books), `本棚_全件_${todayStamp()}.csv`, 'text/csv;charset=utf-8') },
-                  { label: 'バックアップ（JSON）', disabled: books.length === 0, onClick: () => downloadFile(JSON.stringify({ exportedAt: new Date().toISOString(), books }, null, 2), `本棚_バックアップ_${todayStamp()}.json`, 'application/json') },
-                ];
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {buttons.map(({ label, disabled, onClick }) => (
-                      <button key={label} onClick={onClick} disabled={disabled} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '12px 16px', background: disabled ? '#e5e7eb' : '#1e3a5f', color: disabled ? '#9ca3af' : 'white', border: 'none', borderRadius: '8px', cursor: disabled ? 'not-allowed' : 'pointer', fontSize: '14px', fontWeight: '500' }}>
-                        <Download size={16} />{label}
-                      </button>
-                    ))}
-                  </div>
-                );
               })()}
             </div>
           </div>
