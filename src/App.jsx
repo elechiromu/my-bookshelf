@@ -358,61 +358,61 @@ export default function BookshelfApp() {
       let cover = '';
       let pubdate = '';
 
-      // 1. 楽天ブックスAPIで検索
+      // 1. OpenBDで検索（安定・無料・制限なし）
       try {
-        const response = await fetch(
-          `https://app.rakuten.co.jp/services/api/BooksBook/Search/20170404?applicationId=${RAKUTEN_APP_ID}&isbn=${isbn13}`
-        );
-        if (response.ok) {
-          const data = await response.json();
-          if (data.Items && data.Items.length > 0) {
-            const book = data.Items[0].Item;
-            title = book.title || '';
-            author = book.author || '';
-            publisher = book.publisherName || '';
-            cover = book.largeImageUrl || book.mediumImageUrl || '';
-            pubdate = book.salesDate || '';
-          }
+        const response = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn13}`);
+        const data = await response.json();
+        if (data && data[0]) {
+          const bookData = data[0].summary;
+          title = bookData.title || '';
+          author = bookData.author || '';
+          publisher = bookData.publisher || '';
+          cover = bookData.cover || '';
+          pubdate = bookData.pubdate || '';
         }
       } catch (e) {
-        console.log('楽天API error:', e);
+        console.log('OpenBD error:', e);
       }
 
-      // 2. OpenBDで補完
-      if (!title) {
-        try {
-          const response = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn13}`);
-          const data = await response.json();
-          if (data && data[0]) {
-            const bookData = data[0].summary;
-            title = bookData.title || title;
-            author = bookData.author || author;
-            publisher = bookData.publisher || publisher;
-            if (!cover && bookData.cover) cover = bookData.cover;
-            pubdate = bookData.pubdate || pubdate;
-          }
-        } catch (e) {
-          console.log('OpenBD error:', e);
-        }
-      }
-
-      // 3. Google Booksで補完
-      if (!title) {
+      // 2. Google Booksで補完
+      if (!title || !cover) {
         try {
           const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn13}`);
           const data = await response.json();
           if (data.items && data.items[0]) {
             const volumeInfo = data.items[0].volumeInfo;
-            title = volumeInfo.title || title;
-            author = volumeInfo.authors?.join(', ') || author;
-            publisher = volumeInfo.publisher || publisher;
+            title = title || volumeInfo.title || '';
+            author = author || volumeInfo.authors?.join(', ') || '';
+            publisher = publisher || volumeInfo.publisher || '';
             if (!cover && volumeInfo.imageLinks?.thumbnail) {
-              cover = volumeInfo.imageLinks.thumbnail.replace('http://', 'https://');
+              cover = volumeInfo.imageLinks.thumbnail.replace('http://', 'https://').replace('zoom=1', 'zoom=2');
             }
-            pubdate = volumeInfo.publishedDate || pubdate;
+            pubdate = pubdate || volumeInfo.publishedDate || '';
           }
         } catch (e) {
           console.log('Google Books error:', e);
+        }
+      }
+
+      // 3. 楽天ブックスAPIで補完（現在503エラーで不安定）
+      if (!title || !cover) {
+        try {
+          const response = await fetch(
+            `https://app.rakuten.co.jp/services/api/BooksBook/Search/20170404?applicationId=${RAKUTEN_APP_ID}&isbn=${isbn13}`
+          );
+          if (response.ok) {
+            const data = await response.json();
+            if (data.Items && data.Items.length > 0) {
+              const book = data.Items[0].Item;
+              title = title || book.title || '';
+              author = author || book.author || '';
+              publisher = publisher || book.publisherName || '';
+              if (!cover) cover = book.largeImageUrl || book.mediumImageUrl || '';
+              pubdate = pubdate || book.salesDate || '';
+            }
+          }
+        } catch (e) {
+          console.log('楽天API error:', e);
         }
       }
 
