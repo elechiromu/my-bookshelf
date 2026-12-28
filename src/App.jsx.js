@@ -1199,8 +1199,20 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
     if (!shareContentRef.current) return;
     setIsSaving(true);
     try {
-      // スクロール位置を一時的にリセットして全体をキャプチャ
+      // 画像の読み込みを待つ
       const element = shareContentRef.current;
+      const images = element.querySelectorAll('img');
+      await Promise.all(
+        Array.from(images).map(img => {
+          if (img.complete) return Promise.resolve();
+          return new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+            setTimeout(resolve, 3000); // 3秒でタイムアウト
+          });
+        })
+      );
+
       const canvas = await html2canvas(element, {
         backgroundColor: '#1e3a5f',
         scale: 2,
@@ -1208,9 +1220,16 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
         allowTaint: true,
         logging: false,
         scrollX: 0,
-        scrollY: 0,
+        scrollY: -window.scrollY,
         windowWidth: element.scrollWidth,
-        windowHeight: element.scrollHeight
+        windowHeight: element.scrollHeight,
+        onclone: (clonedDoc) => {
+          // クローンされたドキュメント内の画像にcrossOriginを設定しない
+          const clonedImages = clonedDoc.querySelectorAll('img');
+          clonedImages.forEach(img => {
+            img.removeAttribute('crossOrigin');
+          });
+        }
       });
       const link = document.createElement('a');
       link.download = `reading-summary-${year}.png`;
@@ -1237,7 +1256,7 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
             </div>
             <div style={{ background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%)', borderRadius: '20px', padding: '24px 48px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.1)' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '72px', fontWeight: '900', background: 'linear-gradient(135deg, #38bdf8 0%, #a78bfa 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>{totalBooks}</span>
+                <span style={{ fontSize: '72px', fontWeight: '900', color: '#38bdf8' }}>{totalBooks}</span>
                 <span style={{ fontSize: '28px', fontWeight: '600', color: 'rgba(255,255,255,0.8)' }}>冊</span>
               </div>
               <div style={{ fontSize: '14px', color: 'rgba(255,255,255,0.5)', marginTop: '4px' }}>読了しました！</div>
