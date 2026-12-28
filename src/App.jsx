@@ -1176,12 +1176,54 @@ function BookDetailModal({ book, isEditMode, onClose, onEdit, onSave, onDelete, 
 // 年間まとめシェアモーダル
 function ShareModal({ year, books, getMonthlyStats, onClose }) {
   const [showAllBooks, setShowAllBooks] = useState(false);
+  const [base64Images, setBase64Images] = useState({});
+  const [imagesLoaded, setImagesLoaded] = useState(false);
 
   const completedBooks = books.filter(book => {
     if (!book.endDate || book.status !== 'completed') return false;
     const endDate = new Date(book.endDate);
     return endDate.getFullYear() === year;
   }).sort((a, b) => new Date(b.endDate) - new Date(a.endDate));
+
+  // 画像をプロキシ経由で取得してBase64に変換（CORS回避）
+  useEffect(() => {
+    const convertImagesToBase64 = async () => {
+      const imageMap = {};
+      await Promise.all(
+        completedBooks.map(async (book) => {
+          if (book.cover) {
+            try {
+              // Firebase Storage の画像はそのまま使用
+              if (book.cover.includes('firebasestorage.googleapis.com')) {
+                imageMap[book.id] = book.cover;
+              } else {
+                // 外部画像はプロキシ経由でBase64に変換
+                const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(book.cover)}`;
+                const response = await fetch(proxyUrl);
+                if (response.ok) {
+                  const blob = await response.blob();
+                  const base64 = await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(reader.result);
+                    reader.readAsDataURL(blob);
+                  });
+                  imageMap[book.id] = base64;
+                } else {
+                  imageMap[book.id] = book.cover;
+                }
+              }
+            } catch (e) {
+              console.log('Image conversion failed:', e);
+              imageMap[book.id] = book.cover;
+            }
+          }
+        })
+      );
+      setBase64Images(imageMap);
+      setImagesLoaded(true);
+    };
+    convertImagesToBase64();
+  }, [completedBooks]);
 
   const totalBooks = completedBooks.length;
   const bestBook = completedBooks.reduce((best, book) =>
@@ -1309,7 +1351,7 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
               <div style={{ display: 'flex', gap: '12px' }}>
                 <div style={{ width: '50px', height: '75px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' }}>
                   {bestBook.cover ? (
-                    <img src={bestBook.cover} alt={bestBook.title} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={base64Images[bestBook.id] || bestBook.cover} alt={bestBook.title} crossOrigin="anonymous" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
                     <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px' }}>
                       <span style={{ color: 'white', fontSize: '8px', textAlign: 'center' }}>{bestBook.title}</span>
@@ -1333,12 +1375,15 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
           {/* 読んだ本サムネイル（10冊×段） */}
           {completedBooks.length > 0 && (
             <div>
-              <div style={{ fontSize: '12px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '12px' }}>📖 読んだ本</div>
+              <div style={{ fontSize: '12px', fontWeight: '600', color: 'rgba(255,255,255,0.6)', marginBottom: '12px' }}>
+                📖 読んだ本
+                {!imagesLoaded && <span style={{ marginLeft: '8px', fontSize: '10px' }}>（画像読み込み中...）</span>}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(10, 1fr)', gap: '8px' }}>
                 {completedBooks.map((book, index) => (
                   <div key={book.id || index} style={{ aspectRatio: '2/3', borderRadius: '4px', overflow: 'hidden', background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)', boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>
                     {book.cover ? (
-                      <img src={book.cover} alt={book.title} referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <img src={base64Images[book.id] || book.cover} alt={book.title} crossOrigin="anonymous" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     ) : (
                       <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2px' }}>
                         <span style={{ color: 'white', fontSize: '6px', textAlign: 'center', lineHeight: 1.1 }}>{book.title?.slice(0, 10)}</span>
