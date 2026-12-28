@@ -1199,12 +1199,18 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
     if (!shareContentRef.current) return;
     setIsSaving(true);
     try {
-      const canvas = await html2canvas(shareContentRef.current, {
+      // スクロール位置を一時的にリセットして全体をキャプチャ
+      const element = shareContentRef.current;
+      const canvas = await html2canvas(element, {
         backgroundColor: '#1e3a5f',
         scale: 2,
         useCORS: true,
         allowTaint: true,
-        logging: false
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: element.scrollWidth,
+        windowHeight: element.scrollHeight
       });
       const link = document.createElement('a');
       link.download = `reading-summary-${year}.png`;
@@ -1218,10 +1224,10 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '820px', width: '100%', maxHeight: '90vh' }}>
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '820px', width: '100%', margin: '20px 0' }}>
         {/* シェアコンテンツ（画像保存対象） */}
-        <div ref={shareContentRef} style={{ background: 'linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%)', borderRadius: '24px', overflow: 'auto', padding: '40px' }}>
+        <div ref={shareContentRef} style={{ background: 'linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%)', borderRadius: '24px', padding: '40px' }}>
           {/* ヘッダー + メイン数字（横並び） */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
             <div>
