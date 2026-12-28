@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, LabelList, Tooltip, CartesianGrid } from 'recharts';
-import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload, Share2, Award, TrendingUp } from 'lucide-react';
+import { Book, Plus, Search, Star, X, ChevronLeft, ChevronRight, BookOpen, Library, BarChart3, Edit3, Trash2, LogOut, Loader, RefreshCw, Camera, Upload, Share2, Award, TrendingUp, Download, Image } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
+import html2canvas from 'html2canvas';
 
 // Firebase imports
 import { initializeApp } from 'firebase/app';
@@ -1191,16 +1192,36 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
   const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
   const displayBooks = showAllBooks ? completedBooks : completedBooks.slice(0, 18);
 
+  const shareContentRef = useRef(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSaveImage = async () => {
+    if (!shareContentRef.current) return;
+    setIsSaving(true);
+    try {
+      const canvas = await html2canvas(shareContentRef.current, {
+        backgroundColor: '#1e3a5f',
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        logging: false
+      });
+      const link = document.createElement('a');
+      link.download = `reading-summary-${year}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (error) {
+      console.error('画像保存エラー:', error);
+      alert('画像の保存に失敗しました');
+    }
+    setIsSaving(false);
+  };
+
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', zIndex: 1000, backdropFilter: 'blur(4px)' }}>
-      <div style={{ background: 'linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%)', borderRadius: '24px', maxWidth: '800px', width: '100%', maxHeight: '90vh', overflow: 'auto', position: 'relative' }}>
-        {/* 閉じるボタン */}
-        <button onClick={onClose} style={{ position: 'absolute', top: '16px', right: '16px', background: 'rgba(255,255,255,0.1)', border: 'none', cursor: 'pointer', color: 'white', zIndex: 10, borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <X size={20} />
-        </button>
-
-        {/* コンテンツ（スクショ対象） */}
-        <div id="share-content" style={{ padding: '40px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', maxWidth: '820px', width: '100%', maxHeight: '90vh' }}>
+        {/* シェアコンテンツ（画像保存対象） */}
+        <div ref={shareContentRef} style={{ background: 'linear-gradient(180deg, #1e3a5f 0%, #0f172a 100%)', borderRadius: '24px', overflow: 'auto', padding: '40px' }}>
           {/* ヘッダー + メイン数字（横並び） */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
             <div>
@@ -1310,11 +1331,51 @@ function ShareModal({ year, books, getMonthlyStats, onClose }) {
           </div>
         </div>
 
-        {/* アクション */}
-        <div style={{ padding: '0 24px 24px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.4)', textAlign: 'center', marginBottom: '4px' }}>
-            👆 この画面をスクリーンショットしてシェア！
-          </div>
+        {/* 操作ボタン（画像保存対象外） */}
+        <div style={{ display: 'flex', gap: '12px', marginTop: '16px', justifyContent: 'center' }}>
+          <button
+            onClick={handleSaveImage}
+            disabled={isSaving}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '14px 28px',
+              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              color: 'white',
+              border: 'none',
+              borderRadius: '12px',
+              cursor: isSaving ? 'wait' : 'pointer',
+              fontSize: '15px',
+              fontWeight: '600',
+              boxShadow: '0 4px 15px rgba(16, 185, 129, 0.3)'
+            }}
+          >
+            <Download size={20} />
+            {isSaving ? '保存中...' : '画像を保存'}
+          </button>
+          <button
+            onClick={onClose}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '14px 28px',
+              background: 'rgba(255,255,255,0.1)',
+              color: 'white',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: '12px',
+              cursor: 'pointer',
+              fontSize: '15px',
+              fontWeight: '500'
+            }}
+          >
+            <X size={20} />
+            閉じる
+          </button>
+        </div>
+        <div style={{ textAlign: 'center', marginTop: '12px', fontSize: '12px', color: 'rgba(255,255,255,0.4)' }}>
+          💡 画像を保存してX/Instagramに投稿できます
         </div>
       </div>
     </div>
